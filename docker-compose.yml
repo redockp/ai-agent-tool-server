@@ -1,0 +1,88 @@
+# ─────────────────────────────────────────────
+#  AI Agent Tool Server — Local Dev Stack
+#  Services: PostgreSQL, Redis, Kafka, Zookeeper
+# ─────────────────────────────────────────────
+
+services:
+
+  # ──────────────────────────────────────────
+  # PostgreSQL — Main database
+  # Stores: agents, tools, executions, logs
+  # ──────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: agent_postgres
+    environment:
+      POSTGRES_DB: agent_tool_db
+      POSTGRES_USER: agent_user
+      POSTGRES_PASSWORD: agent_pass
+    ports:
+      - "5434:5432"           # 5434 on Mac → 5432 inside container
+    volumes:
+      - postgres_data:/var/lib/postgresql/data   # data persists after restart
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent_user -d agent_tool_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────
+  # Redis — Caching + Rate Limiting
+  # Stores: tool schemas (cache), call counters
+  # ──────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: agent_redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────
+  # Zookeeper — Required by Kafka internally
+  # You won't interact with this directly
+  # ──────────────────────────────────────────
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: agent_zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  # ──────────────────────────────────────────
+  # Kafka — Async execution queue
+  # Used for: async tool execution jobs
+  # ──────────────────────────────────────────
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: agent_kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+# ──────────────────────────────────────────
+# Named volumes — data survives container restarts
+# ──────────────────────────────────────────
+volumes:
+  postgres_data:
+  redis_data:

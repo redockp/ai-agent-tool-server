@@ -1,0 +1,80 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api/v1   # all endpoints will start with /api/v1
+
+spring:
+  application:
+    name: agent-tool-server
+
+  # ─────────────────────────────────────────
+  # Disable auto Docker Compose management
+  # We run Docker manually — Spring doesn't need to manage it
+  # ─────────────────────────────────────────
+  docker:
+    compose:
+      enabled: false
+
+  # ─────────────────────────────────────────
+  # PostgreSQL — connects to your Docker container
+  # ─────────────────────────────────────────
+  datasource:
+    url: jdbc:postgresql://localhost:5434/agent_tool_db
+    username: agent_user
+    password: agent_pass
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update        # auto-creates/updates tables from your entities
+    show-sql: true            # prints SQL in console (useful for learning)
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+  # ─────────────────────────────────────────
+  # Redis — connects to your Docker container
+  # ─────────────────────────────────────────
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 2000ms
+
+  # ─────────────────────────────────────────
+  # Kafka — connects to your Docker container
+  # ─────────────────────────────────────────
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: agent-tool-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+# ─────────────────────────────────────────
+# JWT Configuration (we'll use this on Day 4)
+# ─────────────────────────────────────────
+jwt:
+  secret: "agent-tool-server-super-secret-key-2026-make-it-long"
+  expiration: 86400000   # 24 hours in milliseconds
+
+# ─────────────────────────────────────────
+# Logging
+# ─────────────────────────────────────────
+logging:
+  file:
+    path: logs
+  level:
+    com:
+      agenttools: DEBUG         # show all your app's logs
+    org:
+      springframework:
+        web: INFO
+        security: DEBUG
+        hibernate:
+          SQL: DEBUG      # show SQL queries
